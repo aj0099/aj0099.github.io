@@ -35,6 +35,15 @@ button,a{font:inherit;color:var(--ink)}
 </style></head><body>
 <div id="still" aria-hidden="true"></div><div id="stage" aria-hidden="true"></div><div id="shade"></div><div id="veil"></div>
 <style>
+.snd{background:none;border:0;padding:0;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:12px;font-weight:500}.snd:hover{color:var(--lamp)}
+#mute{position:fixed;z-index:4;right:clamp(16px,3vw,44px);top:18px;font-size:15px;text-shadow:0 1px 8px #000a}
+#mute i{display:flex;align-items:center;gap:3px;height:18px}#mute b{width:2px;height:16px;background:currentColor;border-radius:1px;transform:scaleY(.2);transition:transform .3s}
+#mute[aria-pressed=true]{color:var(--lamp)}#mute[aria-pressed=true] b{animation:bar 1.5s ease-in-out infinite alternate}#mute b:nth-child(2){animation-delay:-.5s!important}#mute b:nth-child(3){animation-delay:-1.1s!important}#mute b:nth-child(4){animation-delay:-.2s!important}
+@keyframes bar{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+#play{align-self:flex-start;margin-top:14px;text-decoration:underline;text-decoration-color:#f3efe855;text-underline-offset:7px;text-decoration-thickness:1px}#play[aria-pressed=true]{visibility:hidden}
+</style>
+<button class="snd" id="mute" aria-pressed="false" aria-label="Sound"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i><span>Sound off</span></button>
+<style>
 nav{position:fixed;z-index:3;right:clamp(16px,3vw,44px);top:50%;transform:translateY(-50%);display:grid;justify-items:end}
 nav a{min-height:36px;display:flex;align-items:center;gap:12px;font-size:14px;text-decoration:none;color:#f3efe8a8;transition:color .3s}
 nav a::after{content:"";width:14px;height:1px;background:currentColor;transition:width .3s}
@@ -46,7 +55,7 @@ h1{font-size:clamp(46px,6.6vw,104px);line-height:.96;letter-spacing:-.045em}
 </style>
 <nav aria-label="Around the room"><a href="#about">About</a><a href="#path">Path</a><a href="#medicine">Medicine</a><a href="#research">Research</a><a href="#places">Places</a><a href="#apps">Apps</a><a href="#sophon">Sophon</a><a href="#contact">Contact</a></nav>
 <main>
-<section id="top"><div><h1>Dr. Ajay Reddy Edara</h1><p>Physician and health informatics specialist, now working in education.</p></div></section>
+<section id="top"><div><h1>Dr. Ajay Reddy Edara</h1><p>Physician and health informatics specialist, now working in education.</p><button class="snd" id="play" aria-pressed="false">Play with sound</button></div></section>
 <style>
 #focus{margin-top:22px;border-top:1px solid #f3efe82e}
 #focus details{border-bottom:1px solid #f3efe82e}#focus summary{list-style:none;cursor:pointer;min-height:50px;display:flex;align-items:center;justify-content:space-between;font-weight:500}
@@ -104,6 +113,47 @@ for(let y=2015;y<2027;y+=2){const i=document.createElement('i');i.style.left=X(y
 const pick=(j,b)=>{for(const o of tl.querySelectorAll('button'))o.setAttribute('aria-pressed',o===b);const p=d.querySelectorAll('p');d.querySelector('h3').textContent=j[4];p[0].textContent=j[5]+', '+j[6];p[1].textContent=j[7]};
 J.forEach((j,k)=>{const b=document.createElement('button'),m=document.createElement('small');b.textContent=j[0];m.textContent=j[6];b.append(m);b.style.cssText=`left:${X(j[1])}%;width:${X(j[2])-X(j[1])}%;top:${k<3?18:104}px;--c:${j[3]}`;b.onclick=()=>pick(j,b);tl.append(b);if(k===5)pick(j,b)})}
 for(const g of document.querySelectorAll('.acts[data-k]'))[...g.children].forEach((b,i)=>b.onclick=()=>{for(const o of g.children)o.setAttribute('aria-pressed',o===b);const box={laptop:'#apps [data-p] p',lungs:'#research [data-r] p'}[g.dataset.k];if(box)document.querySelectorAll(box).forEach((p,n)=>p.hidden=n!==i);room.act(g.dataset.k,i)});
+</script>
+<script>
+/* sound: everything is synthesised here, there are no audio files */
+{const hz=m=>440*2**((m-69)/12),rand=(a,b)=>a+Math.random()*(b-a);
+/* one chord per scene: opening, about, path, medicine, research, places, apps, Sophon, contact */
+const CH=[[38,45,53,57,64],[34,46,53,57,62],[41,48,55,57,64],[38,45,50,57,65],[31,43,50,58,65],[36,48,55,62,64],[34,46,50,57,65],[33,45,52,59,64],[38,45,54,57,64]];
+let A=null,on=false,scene=0,next=0,lastBeat=1,mood='idle';const N={};
+const noise=(sec,brown)=>{const b=A.createBuffer(1,A.sampleRate*sec,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;d[i]=brown?(l=(l+.02*w)/1.02)*3.2:w}const f=A.sampleRate*.05|0;for(let i=0;i<f;i++){const k=i/f;d[i]=d[i]*k+d[d.length-f+i]*(1-k)}const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=sec-.05;s.start();return s};
+const gain=(v,to)=>{const g=A.createGain();g.gain.value=v;if(to)g.connect(to);return g},filt=(t,f,q,to)=>{const b=A.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=q;b.connect(to);return b},osc=(t,f,to,d=0)=>{const o=A.createOscillator();o.type=t;o.frequency.value=f;o.detune.value=d;o.connect(to);o.start();return o},ease=(p,v,k=.25)=>p.setTargetAtTime(v,A.currentTime,k);
+function build(){A=new (window.AudioContext||window.webkitAudioContext)();
+ const lim=A.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=5;lim.connect(A.destination);N.out=gain(0,lim);N.meter=lim;
+ const ir=A.createBuffer(2,A.sampleRate*4,A.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const t=i/d.length;l+=((Math.random()*2-1)-l)*(.65-.5*t);d[i]=l*(1-t)**3.2}}
+ const cv=A.createConvolver();cv.buffer=ir;cv.connect(gain(.9,N.out));N.wet=gain(1,cv);
+ /* strings */
+ N.pad=gain(.36,N.out);N.pad.connect(gain(.5,N.wet));N.tone=filt('lowpass',620,.5,N.pad);const slow=osc('sine',.045,gain(190,N.tone.frequency));
+ N.v=CH[0].map((m,i)=>{const g=gain([.2,.13,.085,.075,.05][i],N.tone),lfo=osc('sine',.05+i*.023,gain([.03,.03,.03,.03,.025][i],g.gain));return[osc('sawtooth',hz(m),gain(.5,g),-5),osc('sawtooth',hz(m),gain(.5,g),6),osc('sine',hz(m),g)]});
+ /* the city, far below */
+ N.city=gain(.11,N.out);noise(9,true).connect(filt('lowpass',340,.3,N.city));
+ /* camera move, lungs, orb */
+ const w=noise(5);N.air=gain(0,N.out);N.air.connect(gain(.5,N.wet));N.airF=filt('bandpass',420,.7,N.air);w.connect(N.airF);
+ N.breath=gain(0,N.out);N.breath.connect(gain(.35,N.wet));N.breathF=filt('bandpass',600,.9,N.breath);w.connect(N.breathF);
+ N.orb=gain(0,N.out);N.orb.connect(gain(.6,N.wet));N.orbF=filt('lowpass',900,2,N.orb);N.orbO=[osc('sine',220,N.orbF),osc('triangle',330,gain(.3,N.orbF),4),osc('sine',441.5,gain(.35,N.orbF))]}
+const note=(m,v,len=3.2,at=0)=>{const t=A.currentTime+at,g=gain(0,N.out),w=gain(1.5,N.wet);g.connect(w);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*1.35,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);const f=filt('lowpass',Math.min(5200,hz(m)*4),.3,g);[['sine',1,1],['triangle',2.001,.16],['sine',3.003,.05]].forEach(([k,h,a])=>{const o=A.createOscillator(),q=gain(a,f);o.type=k;o.frequency.value=hz(m)*h;o.connect(q);o.start(t);o.stop(t+len+.1)});setTimeout(()=>{g.disconnect();w.disconnect()},(at+len+1)*1000)};
+const thump=(v,f,at)=>{const t=A.currentTime+at,g=gain(0,N.out),o=A.createOscillator();o.frequency.setValueAtTime(f*1.7,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.26);o.connect(g);g.connect(gain(.12,N.wet));o.start(t);o.stop(t+.3);setTimeout(()=>g.disconnect(),1500)};
+const chord=()=>{N.v.forEach((v,i)=>v.forEach(o=>ease(o.frequency,hz(CH[scene][i]),.9)))};
+const btns=[document.getElementById('mute'),document.getElementById('play')];
+const set=async v=>{on=v;if(v&&!A)build();for(const b of btns)b.setAttribute('aria-pressed',v);btns[0].querySelector('span').textContent=v?'Sound on':'Sound off';if(v){await A.resume();ease(N.out.gain,.85,1.1);chord();[0,2,4].forEach((k,i)=>note(CH[scene][k]+12,.1,4.5,.5+i*.42));next=A.currentTime+4}else if(A){ease(N.out.gain,0,.18);setTimeout(()=>on||A.suspend(),1200)}};
+for(const b of btns)b.onclick=()=>set(!on);
+document.addEventListener('visibilitychange',()=>{if(A&&on)document.hidden?A.suspend():A.resume()});
+/* small answers to what the visitor does */
+document.addEventListener('click',e=>{if(!on)return;const b=e.target.closest('main button,main summary,nav a');if(!b||b.id==='play')return;const c=CH[scene];if(b.closest('[data-k=lungs]'))[1,2,3,4,2].forEach((k,i)=>note(c[k]+(i>3?24:12),.055,2.6,i*.11));else if(b.closest('[data-k=globe]'))[0,1].forEach(i=>note(c[3+i]+12,.07,3,i*.16));else note(c[3]+12,.06,1.8)});
+/* called on every frame by the 3D scene */
+room.audio=f=>{if(!on||A.state!=='running')return;const near=k=>Math.max(0,1-Math.abs(f.pos-k)*1.7),sc=Math.max(0,Math.min(8,Math.round(f.pos)));
+ if(sc!==scene){scene=sc;chord();note(CH[sc][4]+12,.06,4,.35)}
+ if(A.currentTime>next){next=A.currentTime+rand(2.6,6);const c=CH[scene];note(c[1+Math.random()*4|0]+(Math.random()<.35?24:12),rand(.03,.065),rand(3,5));if(Math.random()<.3)note(c[2+Math.random()*3|0]+12,.035,4,rand(.25,.6))}
+ const sp=Math.min(1,f.speed);ease(N.air.gain,sp*.13,.12);ease(N.airF.frequency,260+sp*620,.15);
+ const h=near(3),t=((f.s*.24)%1*4)%1;if(h>.15&&lastBeat<.4&&t>=.4){thump(.5*h,52,0);thump(.32*h,62,.27)}lastBeat=t;
+ const b=Math.sin(f.s*1.25),up=Math.max(0,Math.cos(f.s*1.25)),dn=Math.max(0,-Math.cos(f.s*1.25));ease(N.breath.gain,near(4)*(.02+up*.085+dn*.06),.12);ease(N.breathF.frequency,480+up*520+b*60,.15);
+ const o=near(7);ease(N.orb.gain,o*(.028+f.amp*.06),.07);ease(N.orbF.frequency,700+f.amp*1700,.08);if(f.mood!==mood){mood=f.mood;const k={idle:1,listen:1.125,think:.89,speak:1.0}[mood]||1;N.orbO.forEach((x,i)=>ease(x.frequency,[220,330,441.5][i]*k,.12));if(o>.3){if(mood==='listen')[69,76].forEach((m,i)=>note(m,.06,1.4,i*.1));if(mood==='speak')[76,81].forEach((m,i)=>note(m,.055,1.8,i*.1))}}
+ ease(N.pad.gain,.36-.13*h-.09*near(4),.5)};
+room.sound={set,get ctx(){return A},N}}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -256,7 +306,7 @@ function size(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;i
 addEventListener('resize',size);size();
 const at=()=>{const m=scrollY+H/2;const c=stops.map((s,i)=>i?s.el.offsetTop+s.el.offsetHeight/2:H/2);let i=0;while(i<c.length-2&&m>c[i+1])i++;return i+Math.max(0,Math.min(1,(m-c[i])/(c[i+1]-c[i])))};
 const ease=f=>{f=Math.max(0,Math.min(1,(f-.2)/.6));return f*f*f*(f*(f*6-15)+10)};
-const turn={x:.0,v:0},mouse={x:0,y:0,X:0,Y:0};let calm=0,drag=null,form=still?1:.2,formTo=1;const main=document.querySelector('main');
+const turn={x:.0,v:0},mouse={x:0,y:0,X:0,Y:0};let lastPos=0,calm=0,drag=null,form=still?1:.2,formTo=1;const main=document.querySelector('main');
 main.addEventListener('pointerdown',e=>{if(!e.target.closest('a,button'))drag=e.clientX});let tap=null;main.addEventListener('pointerdown',e=>tap=e.target.closest('a,button,summary')?null:[e.clientX,e.clientY]);main.addEventListener('pointerup',e=>{if(!tap||Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>6||Math.abs(where-7)>.3)return;const a=orb.position.clone().project(cam),b=orb.position.clone().add(V(.12,0,0)).project(cam),X=(a.x+1)*W/2,Y=(1-a.y)*H/2;if(Math.hypot(e.clientX-X,e.clientY-Y)<Math.hypot((b.x-a.x)*W/2,(b.y-a.y)*H/2)*1.1)room.sophon()});
 addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
 addEventListener('pointermove',e=>{mouse.x=e.clientX/W-.5;mouse.y=e.clientY/H-.5;if(drag!==null){const d=(e.clientX-drag)*.007;drag=e.clientX;if(Math.round(where)===5){spin+=d;spinTo=null}else turn.x+=d;getSelection()?.removeAllRanges()}});
@@ -274,6 +324,7 @@ function frame(ms){const dt=Math.min(.05,(ms-last)/1000);last=ms;const s=still?0
  for(const m of mats)m.uniforms.t.value=s;lung.children.forEach(c=>{c.material.uniforms.br.value=Math.sin(s*1.25)*(1-calm);c.material.uniforms.mo.value=mo;c.material.uniforms.form.value=form});
  for(const l of labs){const on=l.k===find&&mo>.7&&Math.abs(where-4)<.12;l.e.style.opacity=on?1:0;if(on){lb.copy(l.p);lung.localToWorld(lb).project(cam);l.e.style.transform=`translate(${(lb.x+1)*W/2}px,${(1-lb.y)*H/2}px) translate(-50%,-50%)`}}
  if(!still&&Math.abs(where-3)<.6)ecgT.redraw(drawE((s*.24)%1));veil.classList.toggle('on',Math.abs(where-2)<.42);links.forEach((l,j)=>j+1===n?l.setAttribute('aria-current','true'):l.removeAttribute('aria-current'));
+ window.room.audio?.({s,pos:i+f,speed:dt?Math.abs(i+f-lastPos)/dt*.9:0,amp,mood:window.room.mood});lastPos=i+f;
  comp.render(dt);if(++shown===2){stage.classList.add('in');R.shadowMap.autoUpdate=false}if(!still||Math.abs(at()-where)>=0)requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 </script>
